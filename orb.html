@@ -1,0 +1,42 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Jarvis Orb</title>
+<style>
+html,body{margin:0;height:100%;background:#050507;overflow:hidden;cursor:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#cap{position:fixed;left:0;right:0;bottom:11%;text-align:center;color:#e11d2e;font:300 18px 'Segoe UI',system-ui,sans-serif;letter-spacing:.12em;opacity:0;transition:opacity .4s;text-shadow:0 0 12px #e11d2e55}
+#lbl{position:fixed;left:0;right:0;bottom:6%;text-align:center;color:#ff5a68;font:600 13px 'Segoe UI',system-ui,sans-serif;letter-spacing:.3em;text-transform:uppercase;opacity:.9}
+</style></head>
+<body><canvas id="c"></canvas><div id="cap"></div><div id="lbl"></div>
+<script>
+var cv=document.getElementById('c'),x=cv.getContext('2d'),cap=document.getElementById('cap'),lbl=document.getElementById('lbl');
+var W,H,dpr=1;function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight}addEventListener('resize',rs);rs();
+var N=420,P=[];for(var i=0;i<N;i++)P.push({u:Math.random()*2-1,a:Math.random()*6.2832});
+var LABEL={connecting:'Connecting',listening:'Listening',speaking:'Speaking',thinking:'Working',idle:'Idle'};
+var st={state:'connecting',level:0,muted:false,caption:''},lv=0,t=0,dim=1,shown='';
+function status(){var name=st.muted?'Muted':(LABEL[st.state]||'Idle');if(name!==shown){shown=name;lbl.textContent=name}}
+function poll(){fetch('/state',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){st=j;status()}).catch(function(){st={state:'connecting',level:0,muted:st.muted,caption:''};status()})}
+function post(p,b){fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(poll).catch(function(){})}
+// Keys work while the orb window has focus. Ctrl+A starts the call; Ctrl+Z ends it (hang up, not mute).
+addEventListener('keydown',function(e){
+  if(!e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;
+  var k=(e.key||'').toLowerCase();
+  if(k==='a'){e.preventDefault();post('/call',{})}
+  else if(k==='z'){e.preventDefault();post('/hangup',{})}
+});
+setInterval(poll,100);poll();
+var last=0;
+function f(ts){requestAnimationFrame(f);if(ts-last<33)return;last=ts;t+=.012;
+var s=st.state,sp={connecting:.3,idle:.5,listening:1.1,thinking:2.6,speaking:1}[s]||.5;
+lv+=((st.level||0)-lv)*.35;dim+=((st.muted?.25:s==='connecting'?.55:1)-dim)*.08;
+var R=Math.min(W,H)*.17,cx=W/2,cy=H/2,pulse=1+(s==='speaking'?lv*.28:s==='listening'?.05*Math.sin(t*6):s==='connecting'?.04*Math.sin(t*3):.025*Math.sin(t*2));
+x.clearRect(0,0,W,H);x.globalAlpha=dim;
+var g=x.createRadialGradient(cx,cy,R*.05,cx,cy,R*2.2);g.addColorStop(0,'rgba(225,29,46,'+(.38+lv*.4)+')');g.addColorStop(1,'rgba(225,29,46,0)');x.fillStyle=g;x.fillRect(0,0,W,H);
+for(var i=0;i<N;i++){var p=P[i],r=Math.sqrt(1-p.u*p.u),a=p.a+t*sp,X=Math.cos(a)*r,Z=Math.sin(a)*r;
+var j=s==='thinking'?1+.06*Math.sin(t*9+i):1;
+x.fillStyle='rgba(255,'+(80+Z*70|0)+',95,'+(.3+Z*.4)+')';x.fillRect(cx+X*R*pulse*j,cy+p.u*R*pulse*j,2.2,2.2)}
+x.strokeStyle='rgba(225,29,46,.55)';x.lineWidth=2;x.setLineDash([10,14]);x.beginPath();x.arc(cx,cy,R*1.28,t*(s==='thinking'?3:.6),t*(s==='thinking'?3:.6)+6.2832);x.stroke();
+x.setLineDash([]);x.strokeStyle='rgba(225,29,46,.25)';x.beginPath();x.arc(cx,cy,R*1.45,0,6.2832);x.stroke();
+x.fillStyle='#fff';x.beginPath();x.arc(cx,cy,3+lv*6,0,6.2832);x.fill();
+x.globalAlpha=1;cap.textContent=st.caption||'';cap.style.opacity=st.caption?'.8':'0'}
+requestAnimationFrame(f);
+</script></body></html>
